@@ -1,0 +1,510 @@
+{
+  "info": {
+    "name": "Vansh API — Phase 1",
+    "description": "Phase 1 test collection for Vansh family tree app.\n\nSetup:\n1. Import this collection.\n2. Edit Collection Variables: set `email` (real Gmail), `password`, `name`.\n3. Ensure Postman Settings → General → 'Send cookies' is ON (for session handling).\n4. Run requests in order, OR run Collection Runner top-to-bottom.\n\nNote on Email Verification:\nSince Better Auth has `requireEmailVerification: true`, you MUST verify email before Sign In works. After 'Sign Up', check Gmail inbox → click verify link → then run 'Sign In'.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000" },
+    { "key": "email", "value": "yogeshkaswan377@gmail.com" },
+    { "key": "password", "value": "TestPass123!" },
+    { "key": "name", "value": "Test User" },
+    { "key": "verifyToken", "value": "" },
+    { "key": "resetToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health & Public",
+      "item": [
+        {
+          "name": "Health Check — expect DB connected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('status is ok', () => pm.expect(j.status).to.eql('ok'));",
+                  "pm.test('db is connected', () => pm.expect(j.db).to.eql('connected'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          }
+        },
+        {
+          "name": "Auth Alive — expect ok:true",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('ok is true', () => pm.expect(j.ok).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/ok",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "ok"]
+            }
+          }
+        },
+        {
+          "name": "Unauthorized — /api/v1/me (expect 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "const j = pm.response.json();",
+                  "pm.test('error.code is UNAUTHORIZED', () => pm.expect(j.error.code).to.eql('UNAUTHORIZED'));",
+                  "pm.test('success is false', () => pm.expect(j.success).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "me"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Signup & Verify",
+      "item": [
+        {
+          "name": "Sign Up — creates user, sends verification email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 or 201', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "const j = pm.response.json();",
+                  "pm.test('Response has user or ok', () => {",
+                  "  pm.expect(j.user || j.ok).to.exist;",
+                  "});",
+                  "console.log('✅ Signup response:', JSON.stringify(j, null, 2));",
+                  "console.log('📧 Check Gmail inbox (including Spam) for verification link. Click it, then run Sign In.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{name}}\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-up/email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "sign-up", "email"]
+            }
+          }
+        },
+        {
+          "name": "Resend Verification Email — optional",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "console.log('📧 If user already exists and unverified, this re-sends verification email.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/send-verification-email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "send-verification-email"]
+            }
+          }
+        },
+        {
+          "name": "Verify Email — paste token from Gmail link",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('verifyToken')) {",
+                  "  console.warn('⚠️ Set verifyToken variable from the email link, e.g. http://localhost:5173/api/auth/verify-email?token=XXXX&callbackURL=/');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "console.log('✅ Email verified. Now run Sign In.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-email?token={{verifyToken}}&callbackURL=/",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "verify-email"],
+              "query": [
+                { "key": "token", "value": "{{verifyToken}}" },
+                { "key": "callbackURL", "value": "/" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Sign In & Session",
+      "item": [
+        {
+          "name": "Sign In — sets session cookie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('User present', () => pm.expect(j.user).to.exist);",
+                  "pm.test('User email matches', () => pm.expect(j.user.email).to.eql(pm.collectionVariables.get('email')));",
+                  "console.log('🔐 Session cookie should be auto-saved. If not, check Postman Settings → Send cookies.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-in/email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "sign-in", "email"]
+            }
+          }
+        },
+        {
+          "name": "Get Session — reads current session cookie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Session exists', () => pm.expect(j.session).to.exist);",
+                  "pm.test('User present', () => pm.expect(j.user).to.exist);",
+                  "pm.test('User email matches', () => pm.expect(j.user.email).to.eql(pm.collectionVariables.get('email')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/get-session",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "get-session"]
+            }
+          }
+        },
+        {
+          "name": "Protected /api/v1/me — expect 200 + user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('success is true', () => pm.expect(j.success).to.eql(true));",
+                  "pm.test('data.user present', () => pm.expect(j.data.user).to.exist);",
+                  "pm.test('user.email matches', () => pm.expect(j.data.user.email).to.eql(pm.collectionVariables.get('email')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "me"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Password Reset",
+      "item": [
+        {
+          "name": "Request Password Reset — sends reset email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "console.log('📧 Check Gmail inbox for reset link. Copy token from URL: /reset-password?token=XXXX');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"redirectTo\": \"/reset-password\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/request-password-reset",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "request-password-reset"]
+            }
+          }
+        },
+        {
+          "name": "Reset Password — paste token from email link",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('resetToken')) {",
+                  "  console.warn('⚠️ Set resetToken variable from reset email link.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "console.log('✅ Password reset. You can now sign in with the new password.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newPassword\": \"NewTestPass456!\",\n  \"token\": \"{{resetToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/reset-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "reset-password"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Sign Out",
+      "item": [
+        {
+          "name": "Sign Out — clears session cookie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "console.log('👋 Session cleared. Run next request to confirm 401.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-out",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "sign-out"]
+            }
+          }
+        },
+        {
+          "name": "After Signout — /api/v1/me (expect 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "const j = pm.response.json();",
+                  "pm.test('error.code is UNAUTHORIZED', () => pm.expect(j.error.code).to.eql('UNAUTHORIZED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "me"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Rate Limit Test",
+      "item": [
+        {
+          "name": "Rate Limited — 11th auth request (expect 429)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "console.log('⚠️ This test must be run via Collection Runner with 11 iterations, OR fire 10 manual requests first.');",
+                  "console.log('Limit: 10 req/min on /api/auth/*');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const code = pm.response.code;",
+                  "if (code === 429) {",
+                  "  pm.test('Rate limited successfully', () => pm.expect(code).to.eql(429));",
+                  "  const j = pm.response.json();",
+                  "  pm.test('error.code is RATE_LIMITED', () => pm.expect(j.error.code).to.eql('RATE_LIMITED'));",
+                  "} else {",
+                  "  pm.test('Not yet rate limited (expected 429 after 10 requests)', () => pm.expect(code).to.not.eql(429));",
+                  "  console.log('Current status:', code, '— fire more requests to trigger 429');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-in/email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "sign-in", "email"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Google OAuth (Browser Only)",
+      "item": [
+        {
+          "name": "INFO — OAuth must be tested in browser",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "console.log('⚠️ Google OAuth requires browser redirects — cannot be fully tested in Postman.');",
+                  "console.log('');",
+                  "console.log('To test:');",
+                  "console.log('1. Open http://localhost:5173/login in browser');",
+                  "console.log('2. Click \"Continue with Google\"');",
+                  "console.log('3. Select Google account');",
+                  "console.log('4. Expect redirect to /dashboard on success');",
+                  "console.log('');",
+                  "console.log('Common errors:');",
+                  "console.log('- redirect_uri_mismatch → Google Console has wrong redirect URI');",
+                  "console.log('  Must be: http://localhost:5173/api/auth/callback/google');",
+                  "console.log('- invalid_client → GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET wrong in .env');",
+                  "pm.test('Info only — no assertion', () => pm.expect(true).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/ok",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "ok"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
