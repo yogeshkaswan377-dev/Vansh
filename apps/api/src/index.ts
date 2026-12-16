@@ -12,6 +12,7 @@ import { connectDB, getNativeDb } from "./lib/db.js";
 import { createAuth } from "./lib/auth.js";
 import { createAttachUser } from "./middleware/auth.middleware.js";
 import { errorHandler } from "./middleware/error.middleware.js";
+import { treeRouter } from "./routes/tree.routes.js";
 
 async function main() {
   await connectDB();
@@ -83,6 +84,8 @@ async function main() {
     }
     res.json({ success: true, data: { user: req.user } });
   });
+
+  app.use("/api/v1/trees", treeRouter);
 
   app.use((_req, res) => {
     res.status(404).json({

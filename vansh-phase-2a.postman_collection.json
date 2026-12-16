@@ -1,0 +1,755 @@
+{
+  "info": {
+    "_postman_id": "vansh-phase-2a-001",
+    "name": "Vansh — Phase 2a Tests (Trees & Persons)",
+    "description": "Sequential collection. API should run on localhost:4000. You must have a VERIFIED test account. Update 'email' and 'password' collection variables before running.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000" },
+    { "key": "email", "value": "REPLACE_WITH_YOUR_EMAIL" },
+    { "key": "password", "value": "REPLACE_WITH_YOUR_PASSWORD" },
+    { "key": "treeId", "value": "" },
+    { "key": "rameshId", "value": "" },
+    { "key": "sureshId", "value": "" },
+    { "key": "ritaId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "00 — Setup",
+      "item": [
+        {
+          "name": "1. Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login 200', () => pm.expect(pm.response.code).to.equal(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{email}}\",\"password\":\"{{password}}\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-in/email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "sign-in", "email"]
+            }
+          }
+        },
+        {
+          "name": "2. Verify auth",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Auth OK', () => {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.data).to.be.an('object');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "me"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 — Trees CRUD",
+      "item": [
+        {
+          "name": "3. Create tree",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.expect(pm.response.code).to.equal(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('response shape', () => {",
+                  "  pm.expect(j.success).to.be.true;",
+                  "  pm.expect(j.data.id).to.be.a('string');",
+                  "  pm.expect(j.data.role).to.equal('owner');",
+                  "  pm.expect(j.data.memberCount).to.equal(0);",
+                  "});",
+                  "pm.collectionVariables.set('treeId', j.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Sharma Parivar — Test {{$timestamp}}\", \"description\": \"Automated Phase 2a test tree\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees"]
+            }
+          }
+        },
+        {
+          "name": "4. List trees",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.expect(pm.response.code).to.equal(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('contains our tree', () => {",
+                  "  pm.expect(j.data).to.be.an('array');",
+                  "  const id = pm.collectionVariables.get('treeId');",
+                  "  const found = j.data.find(t => t.id === id);",
+                  "  pm.expect(found).to.exist;",
+                  "  pm.expect(found.role).to.equal('owner');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees"]
+            }
+          }
+        },
+        {
+          "name": "5. Get tree detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.expect(pm.response.code).to.equal(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('memberCount 0', () => {",
+                  "  pm.expect(j.data.memberCount).to.equal(0);",
+                  "  pm.expect(j.data.role).to.equal('owner');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Persons happy path",
+      "item": [
+        {
+          "name": "6. Create Ramesh (M, root)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.expect(pm.response.code).to.equal(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('shape', () => {",
+                  "  pm.expect(j.success).to.be.true;",
+                  "  pm.expect(j.data.name).to.equal('Ramesh');",
+                  "  pm.expect(j.data.gender).to.equal('M');",
+                  "  pm.expect(j.data.spouseIds).to.be.an('array').that.is.empty;",
+                  "});",
+                  "pm.collectionVariables.set('rameshId', j.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Ramesh\", \"gender\": \"M\", \"dob\": \"1960-05-15\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons"]
+            }
+          }
+        },
+        {
+          "name": "7. Create Suresh (M, son of Ramesh)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.expect(pm.response.code).to.equal(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('fatherId set', () => {",
+                  "  pm.expect(j.data.fatherId).to.equal(pm.collectionVariables.get('rameshId'));",
+                  "});",
+                  "pm.collectionVariables.set('sureshId', j.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Suresh\", \"gender\": \"M\", \"dob\": \"1990-08-20\", \"fatherId\": \"{{rameshId}}\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons"]
+            }
+          }
+        },
+        {
+          "name": "8. Create Rita (F, wife of Ramesh)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.expect(pm.response.code).to.equal(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('spouseIds set', () => {",
+                  "  pm.expect(j.data.spouseIds).to.include(pm.collectionVariables.get('rameshId'));",
+                  "});",
+                  "pm.collectionVariables.set('ritaId', j.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Rita\", \"gender\": \"F\", \"spouseIds\": [\"{{rameshId}}\"]}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons"]
+            }
+          }
+        },
+        {
+          "name": "9. Verify bidirectional: Ramesh has Rita",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.expect(pm.response.code).to.equal(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Ramesh.spouseIds includes Rita', () => {",
+                  "  pm.expect(j.data.spouseIds).to.include(pm.collectionVariables.get('ritaId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons/{{rameshId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons", "{{rameshId}}"]
+            }
+          }
+        },
+        {
+          "name": "10. Verify bidirectional: Rita has Ramesh",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.expect(pm.response.code).to.equal(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Rita.spouseIds includes Ramesh', () => {",
+                  "  pm.expect(j.data.spouseIds).to.include(pm.collectionVariables.get('rameshId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons/{{ritaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons", "{{ritaId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Validation failures",
+      "item": [
+        {
+          "name": "11. fatherId === motherId → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.expect(pm.response.code).to.equal(400));",
+                  "const j = pm.response.json();",
+                  "pm.test('code VALIDATION_ERROR', () => {",
+                  "  pm.expect(j.success).to.be.false;",
+                  "  pm.expect(j.error.code).to.equal('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Bad1\", \"gender\": \"M\", \"fatherId\": \"{{rameshId}}\", \"motherId\": \"{{rameshId}}\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons"]
+            }
+          }
+        },
+        {
+          "name": "12. father is F → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.expect(pm.response.code).to.equal(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Bad2\", \"gender\": \"M\", \"fatherId\": \"{{ritaId}}\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons"]
+            }
+          }
+        },
+        {
+          "name": "13. Duplicate spouseId → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.expect(pm.response.code).to.equal(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Bad3\", \"gender\": \"M\", \"spouseIds\": [\"{{ritaId}}\", \"{{ritaId}}\"]}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons"]
+            }
+          }
+        },
+        {
+          "name": "14. Non-existent fatherId → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.expect(pm.response.code).to.equal(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Bad4\", \"gender\": \"M\", \"fatherId\": \"000000000000000000000000\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons"]
+            }
+          }
+        },
+        {
+          "name": "15. Self-parenting (PATCH) → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.expect(pm.response.code).to.equal(400));",
+                  "const j = pm.response.json();",
+                  "pm.test('message mentions own', () => {",
+                  "  pm.expect(j.error.message.toLowerCase()).to.include('own');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fatherId\": \"{{sureshId}}\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons/{{sureshId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons", "{{sureshId}}"]
+            }
+          }
+        },
+        {
+          "name": "16. Parent cycle (PATCH) → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.expect(pm.response.code).to.equal(400));",
+                  "const j = pm.response.json();",
+                  "pm.test('message mentions cycle', () => {",
+                  "  pm.expect(j.error.message.toLowerCase()).to.include('cycle');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fatherId\": \"{{sureshId}}\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons/{{rameshId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons", "{{rameshId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Query & update",
+      "item": [
+        {
+          "name": "17. Invalid selfId → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.expect(pm.response.code).to.equal(400));",
+                  "const j = pm.response.json();",
+                  "pm.test('mentions selfId', () => {",
+                  "  pm.expect(j.error.message.toLowerCase()).to.include('selfid');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons?selfId=000000000000000000000000",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons"],
+              "query": [{ "key": "selfId", "value": "000000000000000000000000" }]
+            }
+          }
+        },
+        {
+          "name": "18. Valid selfId → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.expect(pm.response.code).to.equal(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('has 3 persons', () => {",
+                  "  pm.expect(j.data).to.be.an('array');",
+                  "  pm.expect(j.data.length).to.be.greaterThanOrEqual(3);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons?selfId={{rameshId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons"],
+              "query": [{ "key": "selfId", "value": "{{rameshId}}" }]
+            }
+          }
+        },
+        {
+          "name": "19. Update person name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.expect(pm.response.code).to.equal(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('name updated', () => {",
+                  "  pm.expect(j.data.name).to.equal('Suresh Kumar');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Suresh Kumar\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons/{{sureshId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons", "{{sureshId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Cascade delete",
+      "item": [
+        {
+          "name": "20. Delete Ramesh (cascade)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.expect(pm.response.code).to.equal(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons/{{rameshId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons", "{{rameshId}}"]
+            }
+          }
+        },
+        {
+          "name": "21. Suresh.fatherId nullified",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.expect(pm.response.code).to.equal(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('fatherId is null', () => {",
+                  "  pm.expect(j.data.fatherId == null).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons/{{sureshId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons", "{{sureshId}}"]
+            }
+          }
+        },
+        {
+          "name": "22. Rita.spouseIds cleaned",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.expect(pm.response.code).to.equal(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('Ramesh NOT in Rita.spouseIds', () => {",
+                  "  pm.expect(j.data.spouseIds).to.not.include(pm.collectionVariables.get('rameshId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons/{{ritaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons", "{{ritaId}}"]
+            }
+          }
+        },
+        {
+          "name": "22b. Tree survives with 2 members",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.expect(pm.response.code).to.equal(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('memberCount 2', () => {",
+                  "  pm.expect(j.data.memberCount).to.equal(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Cleanup",
+      "item": [
+        {
+          "name": "23. Delete tree",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.expect(pm.response.code).to.equal(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}"]
+            }
+          }
+        },
+        {
+          "name": "24. Tree is gone → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', () => pm.expect(pm.response.code).to.equal(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}   
