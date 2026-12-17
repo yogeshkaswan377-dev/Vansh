@@ -22,4 +22,4 @@ export interface SemanticStep {
   edge: SemanticEdge;
 }
 
-export type { RelationResult };
+export type { Gender, PersonGraphNode, RelationResult };

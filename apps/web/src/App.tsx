@@ -7,6 +7,7 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import Dashboard from "./pages/Dashboard";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import { TreePage } from "@/pages/TreePage";
 
 export default function App() {
   return (
@@ -22,6 +23,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <Dashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/trees/:id"
+        element={
+          <ProtectedRoute>
+            <TreePage />
           </ProtectedRoute>
         }
       />
