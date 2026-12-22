@@ -2,10 +2,14 @@ import "dotenv/config";
 import { z } from "zod";
 
 const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+  NODE_ENV: z
+    .enum(["development", "production", "test"])
+    .default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
   MONGODB_URI: z.string().min(1),
-  BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be ≥32 chars"),
+  BETTER_AUTH_SECRET: z
+    .string()
+    .min(32, "BETTER_AUTH_SECRET must be ≥32 chars"),
   BETTER_AUTH_URL: z.string().url(),
   CLIENT_ORIGIN: z.string().url(),
   GOOGLE_CLIENT_ID: z.string().min(1),
@@ -17,6 +21,9 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().min(1),
   CRON_SECRET: z.string().min(32),
   SENTRY_DSN: z.string().optional().default(""),
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -12,13 +12,15 @@ import { connectDB, getNativeDb } from "./lib/db.js";
 import { createAuth } from "./lib/auth.js";
 import { createAttachUser } from "./middleware/auth.middleware.js";
 import { errorHandler } from "./middleware/error.middleware.js";
-import { treeRouter } from "./routes/tree.routes.js";
+import { registerRoutes } from "./routes/index.js";
 
 async function main() {
   await connectDB();
 
   const db = getNativeDb();
-  const auth = createAuth(db);
+
+  // mongodb@6 (mongoose) Db vs mongodb@8 (better-auth) Db are structurally incompatible — safe cast
+  const auth = createAuth(db as any);
 
   const app = express();
 
@@ -30,13 +32,13 @@ async function main() {
       origin: env.CLIENT_ORIGIN,
       credentials: true,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    })
+    }),
   );
   app.use(
     pinoHttp({
       logger,
       autoLogging: { ignore: (req) => req.url === "/health" },
-    })
+    }),
   );
 
   app.get("/health", async (_req, res) => {
@@ -85,7 +87,7 @@ async function main() {
     res.json({ success: true, data: { user: req.user } });
   });
 
-  app.use("/api/v1/trees", treeRouter);
+  registerRoutes(app);
 
   app.use((_req, res) => {
     res.status(404).json({

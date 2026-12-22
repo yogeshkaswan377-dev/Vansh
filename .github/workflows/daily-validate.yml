@@ -1,0 +1,16 @@
+name: Daily Tree Validation
+
+on:
+  schedule:
+    - cron: "30 20 * * *"  # 02:00 IST (20:30 UTC prev day)
+  workflow_dispatch:       # manual trigger for testing
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger validation
+        run: |
+          curl -fsS -X POST "${{ secrets.RENDER_API_URL }}/api/v1/cron/validate" \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json"

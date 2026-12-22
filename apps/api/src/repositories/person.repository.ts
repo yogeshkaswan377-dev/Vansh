@@ -34,6 +34,14 @@ export class PersonRepository {
     }).lean();
   }
 
+  /**
+   * Phase 3a: alias for PhotoService / CalculatorService — arg order is
+   * (personId, treeId), opposite of findById. Delegates to findById.
+   */
+  async findByIdInTree(personId: string, treeId: string) {
+    return this.findById(treeId, personId);
+  }
+
   async findByIds(treeId: string, ids: string[]) {
     if (ids.length === 0) return [];
     return Person.find({
@@ -44,6 +52,7 @@ export class PersonRepository {
 
   async create(data: Partial<IPerson>, session?: any) {
     const [doc] = await Person.create([data], { session });
+    if (!doc) throw new Error("Failed to create Person");
     return doc.toObject();
   }
 
@@ -51,7 +60,7 @@ export class PersonRepository {
     treeId: string,
     personId: string,
     update: Partial<IPerson>,
-    session?: any
+    session?: any,
   ) {
     return Person.findOneAndUpdate(
       {
@@ -59,7 +68,7 @@ export class PersonRepository {
         treeId: new Types.ObjectId(treeId),
       },
       { $set: update },
-      { new: true, session }
+      { new: true, session },
     ).lean();
   }
 
@@ -69,7 +78,7 @@ export class PersonRepository {
         _id: new Types.ObjectId(personId),
         treeId: new Types.ObjectId(treeId),
       },
-      { session }
+      { session },
     ).lean();
   }
 
@@ -81,7 +90,7 @@ export class PersonRepository {
         fatherId: new Types.ObjectId(personId),
       },
       { $set: { fatherId: null } },
-      { session }
+      { session },
     );
   }
 
@@ -92,7 +101,7 @@ export class PersonRepository {
         motherId: new Types.ObjectId(personId),
       },
       { $set: { motherId: null } },
-      { session }
+      { session },
     );
   }
 
@@ -103,11 +112,18 @@ export class PersonRepository {
         spouseIds: new Types.ObjectId(personId),
       },
       { $pull: { spouseIds: new Types.ObjectId(personId) } },
-      { session }
+      { session },
     );
   }
 
   async countByTree(treeId: string) {
     return Person.countDocuments({ treeId: new Types.ObjectId(treeId) });
+  }
+
+  async updatePhotoUrl(
+    personId: string,
+    photoUrl: string | null,
+  ): Promise<void> {
+    await Person.findByIdAndUpdate(personId, { $set: { photoUrl } });
   }
 }

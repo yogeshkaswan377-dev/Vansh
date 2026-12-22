@@ -1,0 +1,905 @@
+{
+  "info": {
+    "name": "Vansh Phase 3a — Backend Advanced Features",
+    "description": "Covers all 16 Phase 3a tests: X↔Y calculator, invites, photo upload, cron validation.\n\n## Pre-requisites\n- Two verified accounts (owner + viewer)\n- Set collection variables: ownerEmail, ownerPassword, viewerEmail, viewerPassword, cronSecret\n- For photo tests (03-01, 03-02, 03-03): manually select files in Postman UI before sending\n\n## Run order\nRun folders 00 → 06 top-to-bottom. Session cookie switches from owner to viewer at folder 05.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 - Owner Setup",
+      "item": [
+        {
+          "name": "00-01 — Sign in Owner",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const required = ['ownerEmail', 'ownerPassword', 'baseUrl'];",
+                  "required.forEach(v => {",
+                  "  if (!pm.collectionVariables.get(v)) {",
+                  "    throw new Error(`Missing required collection variable: ${v}`);",
+                  "  }",
+                  "});",
+                  "console.log('✓ Required vars present for owner sign-in');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('User object returned', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.user).to.be.an('object');",
+                  "  pm.expect(json.user.email).to.eql(pm.collectionVariables.get('ownerEmail'));",
+                  "});",
+                  "pm.test('Session cookie set', () => {",
+                  "  const cookies = pm.cookies.all();",
+                  "  pm.expect(Object.keys(cookies).length).to.be.greaterThan(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-in/email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "sign-in", "email"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "00-02 — Create Test Tree",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 or 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "pm.test('Tree created with id', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.true;",
+                  "  const id = json.data?.id || json.data?._id;",
+                  "  pm.expect(id).to.be.a('string');",
+                  "  pm.collectionVariables.set('treeId', id);",
+                  "  console.log('treeId =', id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Phase 3a Test Tree {{$timestamp}}\",\n  \"description\": \"Auto-generated for Phase 3a Postman run\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "00-03 — Create Person A (Papa)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 or 200', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "const json = pm.response.json();",
+                  "pm.expect(json.success).to.be.true;",
+                  "const id = json.data?.id || json.data?._id;",
+                  "pm.collectionVariables.set('personAId', id);",
+                  "console.log('personAId =', id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Papa\",\n  \"gender\": \"M\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "00-04 — Create Person B (Son of A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 or 200', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "const json = pm.response.json();",
+                  "pm.expect(json.success).to.be.true;",
+                  "const id = json.data?.id || json.data?._id;",
+                  "pm.collectionVariables.set('personBId', id);",
+                  "console.log('personBId =', id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Beta\",\n  \"gender\": \"M\",\n  \"fatherId\": \"{{personAId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "00-05 — Create Person C (Daughter of A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 or 200', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "const json = pm.response.json();",
+                  "pm.expect(json.success).to.be.true;",
+                  "const id = json.data?.id || json.data?._id;",
+                  "pm.collectionVariables.set('personCId', id);",
+                  "console.log('personCId =', id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Beti\",\n  \"gender\": \"F\",\n  \"fatherId\": \"{{personAId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 - Calculator Tests (Owner)",
+      "item": [
+        {
+          "name": "01-01 — Test 1: Calculate A → B (valid)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Success true + RelationResult shape', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.true;",
+                  "  pm.expect(json.data).to.have.property('primaryLabel');",
+                  "  pm.expect(json.data).to.have.property('hasDirectTerm');",
+                  "  pm.expect(json.data).to.have.property('confidence');",
+                  "  pm.expect(json.data.hasDirectTerm).to.be.a('boolean');",
+                  "});",
+                  "console.log('Relation A→B:', pm.response.json().data.primaryLabel);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"personAId\": \"{{personAId}}\",\n  \"personBId\": \"{{personBId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/relations/calculate",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "relations", "calculate"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "01-02 — Test 2: Calculate A === A (400 VALIDATION_ERROR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error code is VALIDATION_ERROR', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.false;",
+                  "  pm.expect(json.error.code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"personAId\": \"{{personAId}}\",\n  \"personBId\": \"{{personAId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/relations/calculate",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "relations", "calculate"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "01-03 — Test 3: Calculate A → Unknown Person (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Error code NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"personAId\": \"{{personAId}}\",\n  \"personBId\": \"deadbeefdeadbeefdeadbeef\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/relations/calculate",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "relations", "calculate"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "01-04 — Test 4: Calculate on Fake Tree (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404 (not 403 — IDOR protection)', () => pm.response.to.have.status(404));",
+                  "pm.test('Error code NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"personAId\": \"{{personAId}}\",\n  \"personBId\": \"{{personBId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/cafebabecafebabecafebabe/relations/calculate",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "cafebabecafebabecafebabe", "relations", "calculate"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Invite Tests (Owner)",
+      "item": [
+        {
+          "name": "02-01 — Test 5: Create Invite (owner, 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Token + inviteUrl returned', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.true;",
+                  "  pm.expect(json.data.token).to.be.a('string').with.lengthOf(64);",
+                  "  pm.expect(json.data.inviteUrl).to.include('/invite/');",
+                  "  pm.expect(json.data.role).to.eql('viewer');",
+                  "  pm.collectionVariables.set('inviteToken', json.data.token);",
+                  "  console.log('inviteUrl:', json.data.inviteUrl);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"viewer\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/invites",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "invites"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "02-02 — Test 7: Validate Invite (unused, 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Tree info + role returned', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.true;",
+                  "  pm.expect(json.data.tree.name).to.be.a('string');",
+                  "  pm.expect(json.data.role).to.eql('viewer');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invites/{{inviteToken}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "invites", "{{inviteToken}}"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Photo Tests (Owner)",
+      "item": [
+        {
+          "name": "03-01 — Test 11: Upload Valid Photo (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "console.log('⚠️  Ensure you have selected small-valid.jpg (<2MB, JPG/PNG/WebP) in the photo field');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('photoUrl is Cloudinary HTTPS', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.true;",
+                  "  pm.expect(json.data.photoUrl).to.match(/^https:\\/\\/res\\.cloudinary\\.com\\//);",
+                  "  pm.collectionVariables.set('photoUrl', json.data.photoUrl);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": "",
+                  "description": "⚠️ Manually select a small JPG/PNG/WebP (<2MB) in the Postman UI"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons/{{personAId}}/photo",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons", "{{personAId}}", "photo"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "03-02 — Test 12: Upload Oversized Photo (400)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "console.log('⚠️  Ensure you have selected large-invalid.jpg (>2MB) in the photo field');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Success false', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.false;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": "",
+                  "description": "⚠️ Manually select a JPG/PNG/WebP >2MB in the Postman UI"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons/{{personAId}}/photo",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons", "{{personAId}}", "photo"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "03-03 — Test 13: Upload Wrong MIME (PDF, 400)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "console.log('⚠️  Ensure you have selected wrong-format.pdf in the photo field');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('VALIDATION_ERROR', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": "",
+                  "description": "⚠️ Manually select a .pdf file in the Postman UI"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons/{{personAId}}/photo",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons", "{{personAId}}", "photo"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Cron Tests",
+      "item": [
+        {
+          "name": "04-01 — Test 15: Cron with Wrong Secret (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('UNAUTHORIZED', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-cron-secret", "value": "this-is-definitely-wrong" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cron/validate",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "cron", "validate"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "04-02 — Test 16: Cron with Correct Secret (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('cronSecret')) {",
+                  "  throw new Error('Set cronSecret collection variable (must match backend CRON_SECRET)');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Validation results returned', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.true;",
+                  "  pm.expect(json.data).to.have.property('totalTrees');",
+                  "  pm.expect(json.data).to.have.property('totalIssues');",
+                  "  pm.expect(json.data).to.have.property('results');",
+                  "  pm.expect(json.data.results).to.be.an('array');",
+                  "  console.log('totalTrees:', json.data.totalTrees, 'totalIssues:', json.data.totalIssues);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-cron-secret", "value": "{{cronSecret}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cron/validate",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "cron", "validate"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Viewer Tests (session switch)",
+      "item": [
+        {
+          "name": "05-01 — Sign out Owner",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-out",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "sign-out"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "05-02 — Sign in Viewer",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "['viewerEmail', 'viewerPassword'].forEach(v => {",
+                  "  if (!pm.collectionVariables.get(v)) {",
+                  "    throw new Error(`Missing required collection variable: ${v}`);",
+                  "  }",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Viewer signed in', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.user.email).to.eql(pm.collectionVariables.get('viewerEmail'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{viewerEmail}}\",\n  \"password\": \"{{viewerPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-in/email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "sign-in", "email"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "05-03 — Test 8: Viewer Accepts Invite (200, alreadyMember: false)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('First accept → alreadyMember: false', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.true;",
+                  "  pm.expect(json.data.alreadyMember).to.be.false;",
+                  "  pm.expect(json.data.role).to.eql('viewer');",
+                  "  pm.expect(json.data.treeId).to.eql(pm.collectionVariables.get('treeId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invites/{{inviteToken}}/accept",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "invites", "{{inviteToken}}", "accept"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "05-04 — Test 6: Viewer Cannot Create Invite (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('FORBIDDEN', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"viewer\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/invites",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "invites"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "05-05 — Test 14: Viewer Cannot Upload Photo (403)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "console.log('⚠️  Select any small valid image in the photo field for this request');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('FORBIDDEN', () => {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": "",
+                  "description": "⚠️ Any valid small JPG/PNG/WebP — we only test the 403 role check"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trees/{{treeId}}/persons/{{personAId}}/photo",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trees", "{{treeId}}", "persons", "{{personAId}}", "photo"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "05-06 — Test 9: Viewer Accepts Invite Again (200, alreadyMember: true)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Second accept → alreadyMember: true (idempotent)', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.true;",
+                  "  pm.expect(json.data.alreadyMember).to.be.true;",
+                  "  pm.expect(json.data.role).to.eql('viewer');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invites/{{inviteToken}}/accept",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "invites", "{{inviteToken}}", "accept"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "05-07 — Test 10: Validate Used Invite (400 INVITE_USED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('INVITE_USED error', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.false;",
+                  "  pm.expect(json.error.code).to.eql('INVITE_USED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invites/{{inviteToken}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "invites", "{{inviteToken}}"]
+            },
+            "auth": { "type": "noauth" }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000", "type": "string" },
+    { "key": "ownerEmail", "value": "", "type": "string" },
+    { "key": "ownerPassword", "value": "", "type": "string" },
+    { "key": "viewerEmail", "value": "", "type": "string" },
+    { "key": "viewerPassword", "value": "", "type": "string" },
+    { "key": "cronSecret", "value": "", "type": "string" },
+    { "key": "treeId", "value": "", "type": "string" },
+    { "key": "personAId", "value": "", "type": "string" },
+    { "key": "personBId", "value": "", "type": "string" },
+    { "key": "personCId", "value": "", "type": "string" },
+    { "key": "inviteToken", "value": "", "type": "string" },
+    { "key": "photoUrl", "value": "", "type": "string" }
+  ]
+}
