@@ -155,16 +155,50 @@ export function TreePage() {
             selfId={selfId}
             allPersons={persons ?? []}
             onClose={() => setSelectedId(null)}
-            onEdit={() => setModalState({ open: true, editing: selected })}
+            onEdit={() =>
+              setModalState({ open: true, editing: selected, context: undefined })
+            }
             onDelete={() => handleDelete(selected)}
             onSetSelf={(id) => saveSelf(id)}
+            onAddSpouse={(id) =>
+              setModalState({
+                open: true,
+                editing: null,
+                context: { mode: "add-spouse", anchorPersonId: id },
+              })
+            }
+            onAddChild={(id) =>
+              setModalState({
+                open: true,
+                editing: null,
+                context: { mode: "add-child", anchorPersonId: id },
+              })
+            }
+            onAddParent={(id, role) =>
+              setModalState({
+                open: true,
+                editing: null,
+                context: {
+                  mode: "add-parent",
+                  anchorPersonId: id,
+                  parentRole: role,
+                },
+              })
+            }
+            onAddSibling={(id) =>
+              setModalState({
+                open: true,
+                editing: null,
+                context: { mode: "add-sibling", anchorPersonId: id },
+              })
+            }
           />
         )}
       </div>
 
       <AddPersonModal
         open={modalState.open}
-        onClose={() => setModalState({ open: false })}
+        onClose={() => setModalState({ open: false, editing: null, context: undefined })}
         treeId={treeId ?? ""}
         persons={persons ?? []}
         editingPerson={modalState.editing}

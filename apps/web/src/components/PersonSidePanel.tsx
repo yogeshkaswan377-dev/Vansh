@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { X, Edit, Trash2 } from "lucide-react";
+import { X, Edit, Trash2, Heart, Baby, UserPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { calculateRelation } from "@vansh/relation-engine";
 import type { PersonDTO, PersonGraphNode } from "@vansh/shared-types";
@@ -12,6 +12,10 @@ interface Props {
   onEdit: () => void;
   onDelete: () => void;
   onSetSelf: (id: string) => void;
+  onAddSpouse: (id: string) => void;
+  onAddChild: (id: string) => void;
+  onAddParent: (id: string, role: "father" | "mother") => void;
+  onAddSibling: (id: string) => void;
 }
 
 function toGraphNode(p: PersonDTO): PersonGraphNode {
@@ -35,6 +39,10 @@ export function PersonSidePanel({
   onEdit,
   onDelete,
   onSetSelf,
+  onAddSpouse,
+  onAddChild,
+  onAddParent,
+  onAddSibling,
 }: Props) {
   const relation = useMemo(() => {
     if (!person || !selfId || person.id === selfId) return null;
@@ -70,7 +78,11 @@ export function PersonSidePanel({
             {person.isDeceased && <span>🕯️</span>}
           </div>
           <div className="text-sm text-muted-foreground">
-            {person.gender === "M" ? "Male" : person.gender === "F" ? "Female" : "Other"}
+            {person.gender === "M"
+              ? "Male"
+              : person.gender === "F"
+                ? "Female"
+                : "Other"}
             {person.dob && ` · ${new Date(person.dob).toLocaleDateString()}`}
           </div>
           {person.nickname && (
@@ -124,6 +136,11 @@ export function PersonSidePanel({
         ) : (
           <div className="bg-slate-50 rounded p-3 text-sm text-slate-600">
             Rishta calculate nahi ho paya — family connections adhure hain.
+            <br />
+            <span className="text-xs text-slate-500">
+              Tip: "Add Spouse/Child/Parent" buttons use karo ya Edit me
+              relationship select karo.
+            </span>
           </div>
         )}
 
@@ -137,6 +154,51 @@ export function PersonSidePanel({
             "Ye main hoon" set karo
           </Button>
         )}
+      </div>
+
+      {/* Quick actions — add family members related to this person */}
+      <div className="p-4 border-t space-y-2">
+        <div className="text-xs font-semibold text-muted-foreground">
+          Add Family Member
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onAddSpouse(person.id)}
+          >
+            <Heart className="w-3 h-3 mr-1" /> Spouse
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onAddChild(person.id)}
+          >
+            <Baby className="w-3 h-3 mr-1" /> Child
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onAddParent(person.id, "father")}
+          >
+            <UserPlus className="w-3 h-3 mr-1" /> Father
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onAddParent(person.id, "mother")}
+          >
+            <UserPlus className="w-3 h-3 mr-1" /> Mother
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onAddSibling(person.id)}
+            className="col-span-2"
+          >
+            <Users className="w-3 h-3 mr-1" /> Sibling
+          </Button>
+        </div>
       </div>
 
       <div className="p-4 border-t flex gap-2">

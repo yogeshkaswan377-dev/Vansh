@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +39,9 @@ const formSchema = z.object({
   dob: z.string().optional(),
   nickname: z.string().optional(),
   isDeceased: z.boolean(),
+  fatherId: z.string().optional(),
+  motherId: z.string().optional(),
+  spouseIds: z.array(z.string()).default([]),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -48,6 +52,9 @@ const defaultValues: FormValues = {
   dob: "",
   nickname: "",
   isDeceased: false,
+  fatherId: "",
+  motherId: "",
+  spouseIds: [],
 };
 
 export function AddPersonModal({
@@ -69,10 +76,17 @@ export function AddPersonModal({
   const anchor =
     context && context.mode !== "standalone"
       ? persons.find(
-          (p) =>
-            "anchorPersonId" in context && p.id === context.anchorPersonId
-        )
+        (p) =>
+          "anchorPersonId" in context && p.id === context.anchorPersonId
+      )
       : null;
+
+  // Relationship fields shown in edit mode OR standalone create
+  const showRelationshipFields = editingPerson
+    ? true
+    : !context || context.mode === "standalone";
+
+  const isParentContext = context?.mode === "add-parent";
 
   useEffect(() => {
     if (!open) return;
@@ -86,23 +100,16 @@ export function AddPersonModal({
         dob: editingPerson.dob ? editingPerson.dob.slice(0, 10) : "",
         nickname: editingPerson.nickname ?? "",
         isDeceased: editingPerson.isDeceased,
+        fatherId: editingPerson.fatherId ?? "",
+        motherId: editingPerson.motherId ?? "",
+        spouseIds: editingPerson.spouseIds,
       });
       return;
     }
 
     const base: FormValues = { ...defaultValues };
     if (context && context.mode !== "standalone") {
-      if (context.mode === "add-child") {
-        const a = anchor;
-        if (a) {
-          if (a.gender === "M") {
-            const wife = a.spouseIds
-              .map((id) => persons.find((p) => p.id === id))
-              .find((s) => s?.gender === "F");
-            if (wife) base.gender = "M"; // default child gender
-          }
-        }
-      } else if (context.mode === "add-parent") {
+      if (context.mode === "add-parent") {
         base.gender = context.parentRole === "father" ? "M" : "F";
       } else if (context.mode === "add-spouse") {
         base.gender = anchor?.gender === "M" ? "F" : "M";
@@ -111,18 +118,18 @@ export function AddPersonModal({
     setValues(base);
   }, [open, editingPerson, context, anchor, persons]);
 
-  const title =
-    editingPerson
-      ? "Edit Person"
-      : context?.mode === "add-child"
+  const title = editingPerson
+    ? "Edit Person"
+    : context?.mode === "add-child"
       ? `Add Child of ${anchor?.name ?? ""}`
       : context?.mode === "add-parent"
-      ? `Add ${context.parentRole === "father" ? "Father" : "Mother"} of ${anchor?.name ?? ""}`
-      : context?.mode === "add-spouse"
-      ? `Add Spouse of ${anchor?.name ?? ""}`
-      : context?.mode === "add-sibling"
-      ? `Add Sibling of ${anchor?.name ?? ""}`
-      : "Add Person";
+        ? `Add ${context.parentRole === "father" ? "Father" : "Mother"
+        } of ${anchor?.name ?? ""}`
+        : context?.mode === "add-spouse"
+          ? `Add Spouse of ${anchor?.name ?? ""}`
+          : context?.mode === "add-sibling"
+            ? `Add Sibling of ${anchor?.name ?? ""}`
+            : "Add Person";
 
   async function handleSubmit() {
     setServerError(null);
@@ -137,16 +144,18 @@ export function AddPersonModal({
     }
     setErrors({});
 
-    const payload = {
-      name: parsed.data.name,
-      gender: parsed.data.gender as Gender,
-      dob: parsed.data.dob || undefined,
-      nickname: parsed.data.nickname || undefined,
-      isDeceased: parsed.data.isDeceased,
-    };
-
     try {
       if (editingPerson) {
+        const payload = {
+          name: parsed.data.name,
+          gender: parsed.data.gender as Gender,
+          dob: parsed.data.dob || undefined,
+          nickname: parsed.data.nickname || undefined,
+          isDeceased: parsed.data.isDeceased,
+          fatherId: parsed.data.fatherId || null,
+          motherId: parsed.data.motherId || null,
+          spouseIds: parsed.data.spouseIds,
+        };
         const updated = await updateMutation.mutateAsync({
           personId: editingPerson.id,
           input: payload,
@@ -156,7 +165,14 @@ export function AddPersonModal({
         return;
       }
 
-      // Create path — handle context-specific link after create
+      const basePayload = {
+        name: parsed.data.name,
+        gender: parsed.data.gender as Gender,
+        dob: parsed.data.dob || undefined,
+        nickname: parsed.data.nickname || undefined,
+        isDeceased: parsed.data.isDeceased,
+      };
+
       const refs: {
         fatherId?: string;
         motherId?: string;
@@ -182,12 +198,19 @@ export function AddPersonModal({
         if (anchor.motherId) refs.motherId = anchor.motherId;
       }
 
+      if (showRelationshipFields) {
+        if (parsed.data.fatherId) refs.fatherId = parsed.data.fatherId;
+        if (parsed.data.motherId) refs.motherId = parsed.data.motherId;
+        if (parsed.data.spouseIds.length > 0) {
+          refs.spouseIds = parsed.data.spouseIds;
+        }
+      }
+
       const created = await createMutation.mutateAsync({
-        ...payload,
+        ...basePayload,
         ...refs,
       });
 
-      // Post-create link for parent / spouse
       if (context?.mode === "add-parent" && anchor) {
         const update =
           context.parentRole === "father"
@@ -219,15 +242,28 @@ export function AddPersonModal({
 
   const busy = createMutation.isPending || updateMutation.isPending;
 
+  const fatherCandidates = persons.filter(
+    (p) => p.gender === "M" && p.id !== editingPerson?.id
+  );
+  const motherCandidates = persons.filter(
+    (p) => p.gender === "F" && p.id !== editingPerson?.id
+  );
+  const spouseCandidates = persons.filter(
+    (p) =>
+      p.id !== editingPerson?.id && !values.spouseIds.includes(p.id)
+  );
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             {editingPerson
-              ? "Update details"
-              : "Add details — relationship links auto-apply on save"}
+              ? "Update details and relationships"
+              : context && context.mode !== "standalone"
+                ? "Relationship links will auto-apply on save"
+                : "Add details — link relationships below (optional)"}
           </DialogDescription>
         </DialogHeader>
 
@@ -237,7 +273,9 @@ export function AddPersonModal({
             <Input
               id="name"
               value={values.name}
-              onChange={(e) => setValues({ ...values, name: e.target.value })}
+              onChange={(e) =>
+                setValues({ ...values, name: e.target.value })
+              }
               placeholder="Full name"
               maxLength={100}
             />
@@ -250,10 +288,14 @@ export function AddPersonModal({
             <div>
               <Label>Gender</Label>
               <select
-                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm disabled:opacity-60"
                 value={values.gender}
+                disabled={isParentContext}
                 onChange={(e) =>
-                  setValues({ ...values, gender: e.target.value as Gender })
+                  setValues({
+                    ...values,
+                    gender: e.target.value as Gender,
+                  })
                 }
               >
                 <option value="M">Male</option>
@@ -267,7 +309,9 @@ export function AddPersonModal({
                 id="dob"
                 type="date"
                 value={values.dob}
-                onChange={(e) => setValues({ ...values, dob: e.target.value })}
+                onChange={(e) =>
+                  setValues({ ...values, dob: e.target.value })
+                }
               />
             </div>
           </div>
@@ -296,6 +340,117 @@ export function AddPersonModal({
             />
             <span>🕯️ Deceased</span>
           </label>
+
+          {showRelationshipFields && (
+            <div className="border-t pt-3 space-y-3">
+              <div className="text-sm font-semibold">Relationships</div>
+
+              <div>
+                <Label>Father</Label>
+                <select
+                  className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+                  value={values.fatherId ?? ""}
+                  onChange={(e) =>
+                    setValues({ ...values, fatherId: e.target.value })
+                  }
+                >
+                  <option value="">— None —</option>
+                  {fatherCandidates.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {p.nickname ? ` (${p.nickname})` : ""}
+                    </option>
+                  ))}
+                </select>
+                {fatherCandidates.length === 0 && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    No male members yet
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <Label>Mother</Label>
+                <select
+                  className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+                  value={values.motherId ?? ""}
+                  onChange={(e) =>
+                    setValues({ ...values, motherId: e.target.value })
+                  }
+                >
+                  <option value="">— None —</option>
+                  {motherCandidates.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {p.nickname ? ` (${p.nickname})` : ""}
+                    </option>
+                  ))}
+                </select>
+                {motherCandidates.length === 0 && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    No female members yet
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <Label>Spouse(s)</Label>
+                <div className="space-y-1">
+                  {values.spouseIds.map((sid) => {
+                    const sp = persons.find((p) => p.id === sid);
+                    if (!sp) return null;
+                    return (
+                      <div
+                        key={sid}
+                        className="flex items-center justify-between bg-slate-50 rounded px-2 py-1 text-sm"
+                      >
+                        <span>♥ {sp.name}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setValues({
+                              ...values,
+                              spouseIds: values.spouseIds.filter(
+                                (id) => id !== sid
+                              ),
+                            })
+                          }
+                          className="text-slate-400 hover:text-red-600"
+                          aria-label="Remove spouse"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                  {spouseCandidates.length > 0 && (
+                    <select
+                      className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          setValues({
+                            ...values,
+                            spouseIds: [
+                              ...values.spouseIds,
+                              e.target.value,
+                            ],
+                          });
+                        }
+                      }}
+                    >
+                      <option value="">+ Add spouse…</option>
+                      {spouseCandidates.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           {serverError && (
             <div className="text-sm text-red-600 bg-red-50 p-2 rounded border border-red-200">
