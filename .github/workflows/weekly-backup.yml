@@ -1,0 +1,40 @@
+name: Weekly MongoDB Backup
+
+on:
+  schedule:
+    # Sunday 3:00 AM UTC = 8:30 AM IST
+    - cron: "0 3 * * 0"
+  workflow_dispatch: # manual trigger for testing
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run backup
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+        run: pnpm backup
+
+      - name: Upload backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vansh-backup-${{ github.run_id }}
+          path: backup/*.tar.gz
+          retention-days: 90

@@ -1,0 +1,43 @@
+{
+  "nav": {
+    "dashboard": "डैशबोर्ड",
+    "signOut": "साइन आउट",
+    "language": "भाषा"
+  },
+  "dashboard": {
+    "title": "आपके परिवार",
+    "subtitle": "हर पीढ़ी, एक कहानी",
+    "newTree": "नया वृक्ष",
+    "loading": "लोड हो रहा है…",
+    "emptyTitle": "अभी तक कोई वृक्ष नहीं",
+    "emptyDesc": "अपना पहला परिवार वृक्ष बनाएँ",
+    "createTree": "वृक्ष बनाएँ",
+    "members": "सदस्य",
+    "createDialog": {
+      "title": "नया परिवार वृक्ष",
+      "name": "नाम",
+      "namePlaceholder": "उदा., शर्मा परिवार",
+      "description": "विवरण (वैकल्पिक)",
+      "descriptionPlaceholder": "उदा., पितृ पक्ष",
+      "cancel": "रद्द करें",
+      "create": "बनाएँ",
+      "creating": "बन रहा है…"
+    }
+  },
+  "tree": {
+    "back": "वृक्ष",
+    "addPerson": "व्यक्ति जोड़ें",
+    "rishta": "रिश्ता",
+    "exportPng": "PNG",
+    "emptyTitle": "परिवार खाली है",
+    "emptyDesc": "पहला सदस्य जोड़ें — रिश्ते अपने आप बन जाएँगे",
+    "addFirstPerson": "पहला व्यक्ति जोड़ें"
+  },
+  "common": {
+    "cancel": "रद्द करें",
+    "save": "सहेजें",
+    "delete": "हटाएँ",
+    "edit": "संपादित करें",
+    "close": "बंद करें"
+  }
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { X } from "lucide-react";
+import { X, AlertTriangle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -69,6 +69,7 @@ export function AddPersonModal({
   const [values, setValues] = useState<FormValues>(defaultValues);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
+  const [duplicates, setDuplicates] = useState<PersonDTO[]>([]);
 
   const createMutation = useCreatePerson(treeId);
   const updateMutation = useUpdatePerson(treeId);
@@ -77,11 +78,10 @@ export function AddPersonModal({
     context && context.mode !== "standalone"
       ? persons.find(
         (p) =>
-          "anchorPersonId" in context && p.id === context.anchorPersonId
+          "anchorPersonId" in context && p.id === context.anchorPersonId,
       )
       : null;
 
-  // Relationship fields shown in edit mode OR standalone create
   const showRelationshipFields = editingPerson
     ? true
     : !context || context.mode === "standalone";
@@ -92,6 +92,7 @@ export function AddPersonModal({
     if (!open) return;
     setServerError(null);
     setErrors({});
+    setDuplicates([]);
 
     if (editingPerson) {
       setValues({
@@ -118,13 +119,40 @@ export function AddPersonModal({
     setValues(base);
   }, [open, editingPerson, context, anchor, persons]);
 
+  /* Duplicate detection — advisory only. Checks:
+     - name + dob (YYYY-MM-DD match)
+     - name + fatherId (same father) */
+  useEffect(() => {
+    if (!open || editingPerson) {
+      setDuplicates([]);
+      return;
+    }
+    const nameLower = values.name.trim().toLowerCase();
+    if (nameLower.length < 2) {
+      setDuplicates([]);
+      return;
+    }
+    const found = persons.filter((p) => {
+      if (p.name.trim().toLowerCase() !== nameLower) return false;
+      const sameDob =
+        !!values.dob &&
+        !!p.dob &&
+        values.dob.slice(0, 10) === p.dob.slice(0, 10);
+      const sameFather =
+        !!values.fatherId &&
+        !!p.fatherId &&
+        p.fatherId === values.fatherId;
+      return sameDob || sameFather;
+    });
+    setDuplicates(found);
+  }, [values.name, values.dob, values.fatherId, persons, open, editingPerson]);
+
   const title = editingPerson
     ? "Edit Person"
     : context?.mode === "add-child"
       ? `Add Child of ${anchor?.name ?? ""}`
       : context?.mode === "add-parent"
-        ? `Add ${context.parentRole === "father" ? "Father" : "Mother"
-        } of ${anchor?.name ?? ""}`
+        ? `Add ${context.parentRole === "father" ? "Father" : "Mother"} of ${anchor?.name ?? ""}`
         : context?.mode === "add-spouse"
           ? `Add Spouse of ${anchor?.name ?? ""}`
           : context?.mode === "add-sibling"
@@ -243,14 +271,13 @@ export function AddPersonModal({
   const busy = createMutation.isPending || updateMutation.isPending;
 
   const fatherCandidates = persons.filter(
-    (p) => p.gender === "M" && p.id !== editingPerson?.id
+    (p) => p.gender === "M" && p.id !== editingPerson?.id,
   );
   const motherCandidates = persons.filter(
-    (p) => p.gender === "F" && p.id !== editingPerson?.id
+    (p) => p.gender === "F" && p.id !== editingPerson?.id,
   );
   const spouseCandidates = persons.filter(
-    (p) =>
-      p.id !== editingPerson?.id && !values.spouseIds.includes(p.id)
+    (p) => p.id !== editingPerson?.id && !values.spouseIds.includes(p.id),
   );
 
   return (
@@ -273,9 +300,7 @@ export function AddPersonModal({
             <Input
               id="name"
               value={values.name}
-              onChange={(e) =>
-                setValues({ ...values, name: e.target.value })
-              }
+              onChange={(e) => setValues({ ...values, name: e.target.value })}
               placeholder="Full name"
               maxLength={100}
             />
@@ -283,6 +308,29 @@ export function AddPersonModal({
               <p className="text-xs text-red-600 mt-1">{errors.name}</p>
             )}
           </div>
+
+          {/* Duplicate warning — advisory, does not block submit */}
+          {duplicates.length > 0 && (
+            <div className="bg-amber-50 border border-amber-300 rounded-md p-2 text-xs">
+              <div className="flex items-center gap-1 text-amber-900 font-medium mb-1">
+                <AlertTriangle className="w-3 h-3" />
+                Possible duplicate detected
+              </div>
+              <div className="text-amber-800">
+                {duplicates.map((d, i) => (
+                  <div key={d.id}>
+                    • {d.name}
+                    {d.dob ? ` (${d.dob.slice(0, 10)})` : ""}
+                    {i < duplicates.length - 1 ? "," : ""}
+                  </div>
+                ))}
+              </div>
+              <div className="text-amber-700 mt-1 italic">
+                Same name + DOB or same father. Confirm it's a different person
+                before adding.
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -292,10 +340,7 @@ export function AddPersonModal({
                 value={values.gender}
                 disabled={isParentContext}
                 onChange={(e) =>
-                  setValues({
-                    ...values,
-                    gender: e.target.value as Gender,
-                  })
+                  setValues({ ...values, gender: e.target.value as Gender })
                 }
               >
                 <option value="M">Male</option>
@@ -309,9 +354,7 @@ export function AddPersonModal({
                 id="dob"
                 type="date"
                 value={values.dob}
-                onChange={(e) =>
-                  setValues({ ...values, dob: e.target.value })
-                }
+                onChange={(e) => setValues({ ...values, dob: e.target.value })}
               />
             </div>
           </div>
@@ -411,7 +454,7 @@ export function AddPersonModal({
                             setValues({
                               ...values,
                               spouseIds: values.spouseIds.filter(
-                                (id) => id !== sid
+                                (id) => id !== sid,
                               ),
                             })
                           }
@@ -431,10 +474,7 @@ export function AddPersonModal({
                         if (e.target.value) {
                           setValues({
                             ...values,
-                            spouseIds: [
-                              ...values.spouseIds,
-                              e.target.value,
-                            ],
+                            spouseIds: [...values.spouseIds, e.target.value],
                           });
                         }
                       }}

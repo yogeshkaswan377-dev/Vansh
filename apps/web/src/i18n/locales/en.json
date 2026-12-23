@@ -1,0 +1,43 @@
+{
+  "nav": {
+    "dashboard": "Dashboard",
+    "signOut": "Sign out",
+    "language": "Language"
+  },
+  "dashboard": {
+    "title": "Your Family",
+    "subtitle": "Every generation, one story",
+    "newTree": "New Tree",
+    "loading": "Loading…",
+    "emptyTitle": "No trees yet",
+    "emptyDesc": "Create your first family tree",
+    "createTree": "Create Tree",
+    "members": "members",
+    "createDialog": {
+      "title": "New Family Tree",
+      "name": "Name",
+      "namePlaceholder": "e.g., Sharma Family",
+      "description": "Description (optional)",
+      "descriptionPlaceholder": "e.g., Paternal side",
+      "cancel": "Cancel",
+      "create": "Create",
+      "creating": "Creating…"
+    }
+  },
+  "tree": {
+    "back": "Trees",
+    "addPerson": "Add Person",
+    "rishta": "Relation",
+    "exportPng": "PNG",
+    "emptyTitle": "Family is empty",
+    "emptyDesc": "Add the first member — relationships build automatically",
+    "addFirstPerson": "Add First Person"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "edit": "Edit",
+    "close": "Close"
+  }
+}

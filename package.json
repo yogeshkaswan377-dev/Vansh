@@ -11,11 +11,15 @@
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "dev:web": "pnpm --filter web dev",
-    "dev:api": "pnpm --filter api dev"
+    "dev:api": "pnpm --filter api dev",
+    "backup": "tsx scripts/backup.ts"
   },
   "devDependencies": {
     "typescript": "^5.7.3",
     "prettier": "^3.4.2",
-    "eslint": "^9.18.0"
+    "eslint": "^9.18.0",
+    "mongodb": "^6.20.0",
+    "tsx": "^4.19.0",
+    "dotenv": "^16.4.7"
   }
 }

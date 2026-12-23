@@ -13,24 +13,28 @@ export class ApiClientError extends Error {
     public status: number,
     public code: string,
     message: string,
-    public fields?: Record<string, string>
+    public fields?: Record<string, string>,
   ) {
     super(message);
     this.name = "ApiClientError";
   }
 }
 
-async function request<T>(
-  path: string,
-  init?: RequestInit
-): Promise<T> {
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  // FormData needs the browser to set Content-Type (multipart boundary)
+  // — do NOT force application/json in that case.
+  const isFormData = init?.body instanceof FormData;
+  const headers: Record<string, string> = isFormData
+    ? { ...((init?.headers as Record<string, string>) ?? {}) }
+    : {
+        "Content-Type": "application/json",
+        ...((init?.headers as Record<string, string>) ?? {}),
+      };
+
   const res = await fetch(path, {
     ...init,
     credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
+    headers,
   });
 
   if (res.status === 204) return undefined as T;
@@ -48,7 +52,7 @@ async function request<T>(
       res.status,
       err?.code ?? "UNKNOWN",
       err?.message ?? `HTTP ${res.status}`,
-      err?.fields
+      err?.fields,
     );
   }
 
@@ -82,7 +86,7 @@ export const personsApi = {
   get: (treeId: string, personId: string, selfId?: string) => {
     const qs = selfId ? `?selfId=${selfId}` : "";
     return request<PersonDTO>(
-      `/api/v1/trees/${treeId}/persons/${personId}${qs}`
+      `/api/v1/trees/${treeId}/persons/${personId}${qs}`,
     );
   },
   create: (treeId: string, input: PersonCreateInput) =>
@@ -100,3 +104,91 @@ export const personsApi = {
       method: "DELETE",
     }),
 };
+
+/* ---------- Phase 3a/3b: Relations ---------- */
+
+export interface CalculateRelationInput {
+  treeId: string;
+  personAId: string;
+  personBId: string;
+}
+
+/**
+ * Server-side relation calculation.
+ * NOTE: CalculatorModal computes client-side via @vansh/relation-engine
+ * (instant, no round-trip). This function is kept for future server-verified
+ * flows (e.g., export/share verification).
+ */
+export async function calculateRelationApi(
+  input: CalculateRelationInput,
+): Promise<unknown> {
+  return request(`/api/v1/trees/${input.treeId}/relations/calculate`, {
+    method: "POST",
+    body: JSON.stringify({
+      personAId: input.personAId,
+      personBId: input.personBId,
+    }),
+  });
+}
+
+/* ---------- Phase 3a/3b: Invites ---------- */
+
+export interface InviteDetails {
+  tree: { id: string; name: string; description?: string };
+  role: "editor" | "viewer";
+  expiresAt: string;
+}
+
+export async function validateInviteApi(token: string): Promise<InviteDetails> {
+  return request<InviteDetails>(`/api/v1/invites/${token}`);
+}
+
+export interface AcceptInviteResult {
+  treeId: string;
+  role: "owner" | "editor" | "viewer";
+  alreadyMember: boolean;
+}
+
+export async function acceptInviteApi(
+  token: string,
+): Promise<AcceptInviteResult> {
+  return request<AcceptInviteResult>(`/api/v1/invites/${token}/accept`, {
+    method: "POST",
+  });
+}
+
+export interface CreateInviteResult {
+  token: string;
+  role: "editor" | "viewer";
+  expiresAt: string;
+  inviteUrl: string;
+}
+
+export async function createInviteApi(
+  treeId: string,
+  role: "editor" | "viewer",
+): Promise<CreateInviteResult> {
+  return request<CreateInviteResult>(`/api/v1/trees/${treeId}/invites`, {
+    method: "POST",
+    body: JSON.stringify({ role }),
+  });
+}
+
+/* ---------- Phase 3a/3b: Photos ---------- */
+
+export async function uploadPersonPhotoApi(
+  treeId: string,
+  personId: string,
+  file: File,
+): Promise<{ photoUrl: string }> {
+  const formData = new FormData();
+  formData.append("photo", file);
+  // Content-Type handled by request() — browser sets multipart boundary
+  return request<{ photoUrl: string }>(
+    `/api/v1/trees/${treeId}/persons/${personId}/photo`,
+    {
+      method: "POST",
+      body: formData,
+    },
+  );
+}

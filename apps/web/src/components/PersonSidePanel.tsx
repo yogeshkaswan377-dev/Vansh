@@ -1,10 +1,27 @@
-import { useMemo } from "react";
-import { X, Edit, Trash2, Heart, Baby, UserPlus, Users } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  X,
+  Edit,
+  Trash2,
+  Heart,
+  Baby,
+  UserPlus,
+  Users,
+  Camera,
+  Loader2,
+  Clock,
+} from "lucide-react";
+import imageCompression from "browser-image-compression";
 import { Button } from "@/components/ui/button";
 import { calculateRelation } from "@vansh/relation-engine";
 import type { PersonDTO, PersonGraphNode } from "@vansh/shared-types";
+import { uploadPersonPhotoApi } from "@/lib/api";
+
+const MAX_COMPRESSED_KB = 500;
 
 interface Props {
+  treeId: string;
   person: PersonDTO | null;
   selfId: string | null;
   allPersons: PersonDTO[];
@@ -16,6 +33,15 @@ interface Props {
   onAddChild: (id: string) => void;
   onAddParent: (id: string, role: "father" | "mother") => void;
   onAddSibling: (id: string) => void;
+  onShowTimeline: (id: string) => void;
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) {
+    return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
 }
 
 function toGraphNode(p: PersonDTO): PersonGraphNode {
@@ -32,6 +58,7 @@ function toGraphNode(p: PersonDTO): PersonGraphNode {
 }
 
 export function PersonSidePanel({
+  treeId,
   person,
   selfId,
   allPersons,
@@ -43,7 +70,13 @@ export function PersonSidePanel({
   onAddChild,
   onAddParent,
   onAddSibling,
+  onShowTimeline,
 }: Props) {
+  const qc = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
   const relation = useMemo(() => {
     if (!person || !selfId || person.id === selfId) return null;
     const nodes = allPersons.map(toGraphNode);
@@ -54,9 +87,33 @@ export function PersonSidePanel({
     });
   }, [person, selfId, allPersons]);
 
+  async function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !person) return;
+
+    setUploadError(null);
+    setIsUploading(true);
+    try {
+      const compressed = await imageCompression(file, {
+        maxSizeMB: MAX_COMPRESSED_KB / 1024,
+        maxWidthOrHeight: 800,
+        useWebWorker: true,
+      });
+      await uploadPersonPhotoApi(treeId, person.id, compressed);
+      await qc.invalidateQueries({ queryKey: ["persons", treeId] });
+    } catch (err) {
+      console.error("[PersonSidePanel] Photo upload failed:", err);
+      setUploadError("Photo upload fail ho gaya. Dobara try karo.");
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
   if (!person) return null;
 
   const isSelf = person.id === selfId;
+  const initials = getInitials(person.name);
 
   return (
     <div className="w-80 border-l bg-white h-full flex flex-col">
@@ -72,24 +129,64 @@ export function PersonSidePanel({
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        <div>
-          <div className="text-lg font-bold flex items-center gap-2">
-            {person.name}
-            {person.isDeceased && <span>🕯️</span>}
-          </div>
-          <div className="text-sm text-muted-foreground">
-            {person.gender === "M"
-              ? "Male"
-              : person.gender === "F"
-                ? "Female"
-                : "Other"}
-            {person.dob && ` · ${new Date(person.dob).toLocaleDateString()}`}
-          </div>
-          {person.nickname && (
-            <div className="text-sm text-muted-foreground">
-              "{person.nickname}"
+        <div className="flex items-start gap-3">
+          <div className="relative shrink-0">
+            <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center overflow-hidden">
+              {person.photoUrl ? (
+                <img
+                  src={person.photoUrl}
+                  alt={person.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="text-lg font-semibold text-slate-500">
+                  {initials}
+                </span>
+              )}
             </div>
-          )}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+              className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center hover:bg-primary/90 disabled:opacity-50"
+              aria-label="Upload photo"
+            >
+              {isUploading ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <Camera className="w-3 h-3" />
+              )}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handlePhotoSelect}
+              className="hidden"
+            />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-lg font-bold flex items-center gap-2">
+              <span className="truncate">{person.name}</span>
+              {person.isDeceased && <span>🕯️</span>}
+            </div>
+            <div className="text-sm text-muted-foreground">
+              {person.gender === "M"
+                ? "Male"
+                : person.gender === "F"
+                  ? "Female"
+                  : "Other"}
+              {person.dob && ` · ${new Date(person.dob).toLocaleDateString()}`}
+            </div>
+            {person.nickname && (
+              <div className="text-sm text-muted-foreground">
+                "{person.nickname}"
+              </div>
+            )}
+            {uploadError && (
+              <p className="text-xs text-red-600 mt-1">{uploadError}</p>
+            )}
+          </div>
         </div>
 
         {isSelf ? (
@@ -156,7 +253,6 @@ export function PersonSidePanel({
         )}
       </div>
 
-      {/* Quick actions — add family members related to this person */}
       <div className="p-4 border-t space-y-2">
         <div className="text-xs font-semibold text-muted-foreground">
           Add Family Member
@@ -201,18 +297,33 @@ export function PersonSidePanel({
         </div>
       </div>
 
-      <div className="p-4 border-t flex gap-2">
-        <Button variant="outline" size="sm" onClick={onEdit} className="flex-1">
-          <Edit className="w-3 h-3 mr-1" /> Edit
-        </Button>
+      <div className="p-4 border-t space-y-2">
         <Button
-          variant="destructive"
+          variant="outline"
           size="sm"
-          onClick={onDelete}
-          className="flex-1"
+          onClick={() => onShowTimeline(person.id)}
+          className="w-full"
         >
-          <Trash2 className="w-3 h-3 mr-1" /> Delete
+          <Clock className="w-4 h-4 mr-2" /> Timeline
         </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onEdit}
+            className="flex-1"
+          >
+            <Edit className="w-3 h-3 mr-1" /> Edit
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={onDelete}
+            className="flex-1"
+          >
+            <Trash2 className="w-3 h-3 mr-1" /> Delete
+          </Button>
+        </div>
       </div>
     </div>
   );

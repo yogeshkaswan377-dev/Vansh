@@ -2,15 +2,32 @@ name: Daily Tree Validation
 
 on:
   schedule:
-    - cron: "30 20 * * *"  # 02:00 IST (20:30 UTC prev day)
-  workflow_dispatch:       # manual trigger for testing
+    # 2:00 AM IST = 20:30 UTC (previous day)
+    - cron: "30 20 * * *"
+  workflow_dispatch: # manual trigger for testing
 
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger validation
+      - name: Trigger cron validation endpoint
+        env:
+          API_URL: ${{ secrets.RENDER_API_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -fsS -X POST "${{ secrets.RENDER_API_URL }}/api/v1/cron/validate" \
-            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
-            -H "Content-Type: application/json"
+          if [ -z "$API_URL" ]; then
+            echo "⚠️  RENDER_API_URL secret not set — skipping."
+            echo "   Add it in repo Settings → Secrets and variables → Actions"
+            exit 0
+          fi
+          if [ -z "$CRON_SECRET" ]; then
+            echo "❌ CRON_SECRET secret not set — failing."
+            exit 1
+          fi
+          echo "🔄 Calling $API_URL/api/v1/cron/validate"
+          curl -fsS -X POST "$API_URL/api/v1/cron/validate" \
+            -H "x-cron-secret: $CRON_SECRET" \
+            -H "Content-Type: application/json" \
+            | tee /tmp/response.json
+          echo ""
+          echo "✅ Cron validation triggered"

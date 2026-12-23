@@ -11,8 +11,12 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useTrees, useCreateTree } from "@/hooks/useTrees";
+import { BirthdayCard } from "@/components/BirthdayCard";
+import { useTranslation } from "react-i18next";
+import { LanguageToggle } from "@/components/LanguageToggle";
 
 export function Dashboard() {
+  const { t } = useTranslation();
   const { data: trees, isLoading } = useTrees();
   const createMutation = useCreateTree();
   const [open, setOpen] = useState(false);
@@ -37,16 +41,19 @@ export function Dashboard() {
           <TreePine className="w-5 h-5 text-amber-600" />
           <span className="font-bold">Vansh</span>
         </div>
-        <Button size="sm" onClick={() => setOpen(true)}>
-          <Plus className="w-4 h-4 mr-1" /> New Tree
-        </Button>
+        <div className="flex items-center gap-1">
+          <LanguageToggle />
+          <Button size="sm" onClick={() => setOpen(true)}>
+            <Plus className="w-4 h-4 mr-1" /> {t("dashboard.newTree")}
+          </Button>
+        </div>
       </header>
 
       <main className="max-w-5xl mx-auto p-6">
-        <h1 className="text-2xl font-bold mb-2">Aapke Parivar</h1>
-        <p className="text-muted-foreground mb-6">
-          Har peedhi, ek kahani — apne parivar ka tree kholo ya naya banao
-        </p>
+        <h1 className="text-2xl font-bold mb-2">{t("dashboard.title")}</h1>
+        <p className="text-muted-foreground mb-6">{t("dashboard.subtitle")}</p>
+
+        {trees && trees.length > 0 && <BirthdayCard />}
 
         {isLoading ? (
           <div className="text-muted-foreground">Loading…</div>
@@ -71,7 +78,14 @@ export function Dashboard() {
               >
                 <div className="flex items-start justify-between mb-2">
                   <div className="font-semibold truncate">{t.name}</div>
-                  <span className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded">
+                  <span
+                    className={`text-xs px-2 py-0.5 rounded capitalize ${t.role === "owner"
+                      ? "bg-amber-100 text-amber-800"
+                      : t.role === "editor"
+                        ? "bg-blue-100 text-blue-800"
+                        : "bg-slate-100 text-slate-700"
+                      }`}
+                  >
                     {t.role}
                   </span>
                 </div>
@@ -105,7 +119,9 @@ export function Dashboard() {
               />
             </div>
             <div>
-              <label className="text-sm font-medium">Description (optional)</label>
+              <label className="text-sm font-medium">
+                Description (optional)
+              </label>
               <Input
                 placeholder="e.g., Paternal side"
                 value={desc}
@@ -118,7 +134,10 @@ export function Dashboard() {
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleCreate} disabled={!name.trim() || createMutation.isPending}>
+            <Button
+              onClick={handleCreate}
+              disabled={!name.trim() || createMutation.isPending}
+            >
               {createMutation.isPending ? "Creating…" : "Create"}
             </Button>
           </DialogFooter>
