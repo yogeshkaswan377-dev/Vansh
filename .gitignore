@@ -9,3 +9,5 @@ coverage/
 playwright-report/
 test-results/
 .turbo/
+backup/
+*.tar.gz
