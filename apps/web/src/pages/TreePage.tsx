@@ -144,59 +144,66 @@ export function TreePage() {
 
   return (
     <div className="h-screen flex flex-col">
-      <header className="border-b bg-white px-4 py-3 flex items-center gap-3">
-        <Link to="/dashboard">
-          <Button variant="ghost" size="sm">
-            <ArrowLeft className="w-4 h-4 mr-1" /> Trees
-          </Button>
-        </Link>
-        <TreeSwitcher currentTreeId={treeId} />
-        <div className="text-xs text-muted-foreground">
-          {persons?.length ?? 0} members
-        </div>
+      <header className="border-b border-light-outline-variant bg-light-surface px-gutter-md py-gutter-sm lg:px-gutter-lg lg:py-gutter-md">
+        <div className="flex flex-wrap items-center gap-gutter-sm lg:flex-nowrap lg:gap-gutter-md">
+          <Link to="/dashboard">
+            <Button variant="ghost" size="sm" className="!px-gutter-sm">
+              <ArrowLeft className="h-4 w-4 lg:mr-1" />
+              <span className="hidden lg:inline">Trees</span>
+            </Button>
+          </Link>
+          <TreeSwitcher currentTreeId={treeId} />
+          <div className="hidden font-mono text-mono-sm text-light-on-surface-variant sm:block">
+            {persons?.length ?? 0} members
+          </div>
 
-        <div className="ml-auto flex items-center gap-2">
-          {persons && (
-            <SearchBar persons={persons} onSelect={(id) => setSelectedId(id)} />
-          )}
-          {persons && persons.length >= 2 && (
+          <div className="ml-auto flex flex-wrap items-center gap-1.5 lg:gap-gutter-sm">
+            {persons && (
+              <div className="w-36 sm:w-44 lg:w-auto">
+                <SearchBar persons={persons} onSelect={(id) => setSelectedId(id)} />
+              </div>
+            )}
+            {persons && persons.length >= 2 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCalcOpen(true)}
+                title="Do logo ka rishta"
+              >
+                <CalculatorIcon className="h-4 w-4 lg:mr-1" />
+                <span className="hidden lg:inline">Rishta</span>
+              </Button>
+            )}
+            {persons && persons.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportPng}
+                disabled={exporting}
+              >
+                {exporting ? (
+                  <Loader2 className="h-4 w-4 animate-spin lg:mr-1" />
+                ) : (
+                  <Download className="h-4 w-4 lg:mr-1" />
+                )}
+                <span className="hidden sm:inline">PNG</span>
+              </Button>
+            )}
             <Button
-              variant="outline"
               size="sm"
-              onClick={() => setCalcOpen(true)}
+              onClick={() =>
+                setModalState({ open: true, context: { mode: "standalone" } })
+              }
             >
-              <CalculatorIcon className="w-4 h-4 mr-1" /> Rishta
+              <UserPlus className="h-4 w-4 lg:mr-1" />
+              <span className="hidden sm:inline">Add Person</span>
             </Button>
-          )}
-          {persons && persons.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExportPng}
-              disabled={exporting}
-              title="Current view ka PNG download karo (fit ke liye pehle fit-view button dabao)"
-            >
-              {exporting ? (
-                <Loader2 className="w-4 h-4 mr-1 animate-spin" />
-              ) : (
-                <Download className="w-4 h-4 mr-1" />
-              )}
-              PNG
-            </Button>
-          )}
-          <Button
-            size="sm"
-            onClick={() =>
-              setModalState({ open: true, context: { mode: "standalone" } })
-            }
-          >
-            <UserPlus className="w-4 h-4 mr-1" /> Add Person
-          </Button>
+          </div>
         </div>
       </header>
 
-      <div className="flex-1 flex overflow-hidden">
-        <div className="flex-1 relative">
+      <div className="flex flex-1 overflow-hidden">
+        <div className="relative flex-1">
           {personsQuery.isLoading ? (
             <div className="h-full flex items-center justify-center text-muted-foreground">
               Loading…

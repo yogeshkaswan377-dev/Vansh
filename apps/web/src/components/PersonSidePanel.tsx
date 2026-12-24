@@ -90,7 +90,6 @@ export function PersonSidePanel({
   async function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || !person) return;
-
     setUploadError(null);
     setIsUploading(true);
     try {
@@ -111,220 +110,252 @@ export function PersonSidePanel({
   }
 
   if (!person) return null;
-
   const isSelf = person.id === selfId;
   const initials = getInitials(person.name);
 
   return (
-    <div className="w-80 border-l bg-white h-full flex flex-col">
-      <div className="flex items-center justify-between p-4 border-b">
-        <div className="font-semibold">Person Details</div>
-        <button
-          onClick={onClose}
-          className="p-1 rounded hover:bg-slate-100"
-          aria-label="Close"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
+    <>
+      {/* Mobile backdrop — click karke close */}
+      <div
+        className="fixed inset-0 z-40 bg-light-inverse-surface/50 md:hidden"
+        onClick={onClose}
+        aria-hidden="true"
+      />
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        <div className="flex items-start gap-3">
-          <div className="relative shrink-0">
-            <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center overflow-hidden">
-              {person.photoUrl ? (
-                <img
-                  src={person.photoUrl}
-                  alt={person.name}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span className="text-lg font-semibold text-slate-500">
-                  {initials}
-                </span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading}
-              className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center hover:bg-primary/90 disabled:opacity-50"
-              aria-label="Upload photo"
-            >
-              {isUploading ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
-              ) : (
-                <Camera className="w-3 h-3" />
-              )}
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handlePhotoSelect}
-              className="hidden"
-            />
+      {/* Panel: mobile pe fixed right drawer (full-width, max 384px) / desktop pe static 320px */}
+      <aside className="fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-sm flex-col border-l border-light-outline-variant bg-light-surface shadow-2xl md:static md:z-auto md:w-80 md:max-w-none md:shadow-none">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-light-outline-variant px-gutter-md py-gutter-md">
+          <div className="font-label text-label-sm uppercase text-light-on-surface-variant">
+            Person Details
           </div>
-          <div className="flex-1 min-w-0">
-            <div className="text-lg font-bold flex items-center gap-2">
-              <span className="truncate">{person.name}</span>
-              {person.isDeceased && <span>🕯️</span>}
-            </div>
-            <div className="text-sm text-muted-foreground">
-              {person.gender === "M"
-                ? "Male"
-                : person.gender === "F"
-                  ? "Female"
-                  : "Other"}
-              {person.dob && ` · ${new Date(person.dob).toLocaleDateString()}`}
-            </div>
-            {person.nickname && (
-              <div className="text-sm text-muted-foreground">
-                "{person.nickname}"
+          <button
+            onClick={onClose}
+            className="p-1 text-light-on-surface-variant hover:text-light-on-surface"
+            aria-label="Close"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Scrollable body */}
+        <div className="flex-1 space-y-gutter-md overflow-y-auto px-gutter-md py-gutter-md">
+          {/* Photo + name block */}
+          <div className="flex items-start gap-gutter-md">
+            <div className="relative shrink-0">
+              <div className="flex h-16 w-16 items-center justify-center overflow-hidden border border-light-outline-variant bg-light-surface-container">
+                {person.photoUrl ? (
+                  <img
+                    src={person.photoUrl}
+                    alt={person.name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="font-headline text-title-lg text-light-on-surface-variant">
+                    {initials}
+                  </span>
+                )}
               </div>
-            )}
-            {uploadError && (
-              <p className="text-xs text-red-600 mt-1">{uploadError}</p>
-            )}
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploading}
+                className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center border border-light-primary bg-light-primary text-light-on-primary disabled:opacity-50"
+                aria-label="Upload photo"
+              >
+                {isUploading ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <Camera className="h-3 w-3" />
+                )}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handlePhotoSelect}
+                className="hidden"
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="truncate font-headline text-title-lg text-light-on-surface">
+                  {person.name}
+                </span>
+                {person.isDeceased && <span>🕯️</span>}
+              </div>
+              <div className="font-body text-body-md text-light-on-surface-variant">
+                {person.gender === "M"
+                  ? "Male"
+                  : person.gender === "F"
+                    ? "Female"
+                    : "Other"}
+                {person.dob && ` · ${new Date(person.dob).toLocaleDateString()}`}
+              </div>
+              {person.nickname && (
+                <div className="font-body text-body-md italic text-light-on-surface-variant">
+                  "{person.nickname}"
+                </div>
+              )}
+              {uploadError && (
+                <p className="mt-1 font-body text-label-sm text-light-error">
+                  {uploadError}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Relation / self / fallback */}
+          {isSelf ? (
+            <div className="border border-light-outline-variant bg-light-surface-container p-gutter-md">
+              <div className="font-label text-label-sm uppercase text-light-primary">
+                Ye aap hain
+              </div>
+              <p className="mt-1 font-body text-body-md text-light-on-surface-variant">
+                Aapko sab rishte isi person se calculate hote hain.
+              </p>
+            </div>
+          ) : relation ? (
+            <div className="border border-light-outline-variant bg-light-surface-container-low p-gutter-md">
+              <div className="font-mono text-mono-sm text-light-on-surface-variant">
+                {relation.primaryPath}
+              </div>
+              <div className="mt-1 font-display text-headline-lg italic text-light-on-surface">
+                {relation.primaryLabel}
+              </div>
+              <p className="mt-1 font-body text-body-md text-light-on-surface-variant">
+                {relation.description}
+              </p>
+              <div className="mt-gutter-sm flex items-start gap-2 border-t border-light-outline-variant pt-gutter-sm">
+                <span
+                  className="material-symbols-outlined text-title-md text-light-primary"
+                  aria-hidden="true"
+                >
+                  record_voice_over
+                </span>
+                <span className="font-body text-body-md text-light-on-surface">
+                  Aap "{relation.address}" bula sakte hain
+                </span>
+              </div>
+              {relation.confidence === "low" && (
+                <div className="mt-2 font-mono text-mono-sm text-light-secondary">
+                  ⚠️ DOB missing — elder/younger uncertain
+                </div>
+              )}
+              {relation.warnings.length > 0 && (
+                <div className="mt-2 font-mono text-mono-sm text-light-on-surface-variant">
+                  {relation.warnings.join(" · ")}
+                </div>
+              )}
+              {relation.alternates.length > 0 && (
+                <div className="mt-gutter-sm border-t border-light-outline-variant pt-gutter-sm">
+                  <div className="font-label text-label-sm uppercase text-light-on-surface-variant">
+                    Alternative rishte
+                  </div>
+                  {relation.alternates.map((alt, i) => (
+                    <div
+                      key={i}
+                      className="mt-1 font-body text-body-md text-light-on-surface-variant"
+                    >
+                      • {alt.primaryLabel} — {alt.description}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="border border-light-outline-variant bg-light-surface-container-low p-gutter-md font-body text-body-md text-light-on-surface-variant">
+              Rishta calculate nahi ho paya — family connections adhure hain.
+              <br />
+              <span className="text-label-sm">
+                Tip: "Add Spouse/Child/Parent" buttons use karo ya Edit me
+                relationship select karo.
+              </span>
+            </div>
+          )}
+
+          {!isSelf && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onSetSelf(person.id)}
+              className="w-full"
+            >
+              "Ye main hoon" set karo
+            </Button>
+          )}
+        </div>
+
+        {/* Add family member */}
+        <div className="space-y-gutter-sm border-t border-light-outline-variant px-gutter-md py-gutter-md">
+          <div className="font-label text-label-sm uppercase text-light-on-surface-variant">
+            Add Family Member
+          </div>
+          <div className="grid grid-cols-2 gap-gutter-sm">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onAddSpouse(person.id)}
+            >
+              <Heart className="mr-1 h-3 w-3" /> Spouse
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onAddChild(person.id)}
+            >
+              <Baby className="mr-1 h-3 w-3" /> Child
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onAddParent(person.id, "father")}
+            >
+              <UserPlus className="mr-1 h-3 w-3" /> Father
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onAddParent(person.id, "mother")}
+            >
+              <UserPlus className="mr-1 h-3 w-3" /> Mother
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onAddSibling(person.id)}
+              className="col-span-2"
+            >
+              <Users className="mr-1 h-3 w-3" /> Sibling
+            </Button>
           </div>
         </div>
 
-        {isSelf ? (
-          <div className="bg-amber-50 border border-amber-200 rounded p-3">
-            <div className="text-sm font-medium text-amber-900">
-              Ye aap hain
-            </div>
-            <p className="text-xs text-amber-700 mt-1">
-              Aapko sab rishte isi person se calculate hote hain.
-            </p>
-          </div>
-        ) : relation ? (
-          <div className="bg-slate-50 rounded p-3 space-y-2">
-            <div className="text-2xl font-bold text-slate-900">
-              {relation.primaryLabel}
-            </div>
-            <p className="text-sm text-slate-600">{relation.description}</p>
-            <div className="text-sm font-medium text-amber-700">
-              Aap "{relation.address}" bula sakte hain
-            </div>
-            {relation.confidence === "low" && (
-              <div className="text-xs text-amber-600">
-                ⚠️ DOB missing — elder/younger uncertain
-              </div>
-            )}
-            {relation.warnings.length > 0 && (
-              <div className="text-xs text-slate-500">
-                {relation.warnings.join(" · ")}
-              </div>
-            )}
-            {relation.alternates.length > 0 && (
-              <div className="pt-2 border-t border-slate-200">
-                <div className="text-xs font-medium text-slate-500 mb-1">
-                  Alternative rishte:
-                </div>
-                {relation.alternates.map((alt, i) => (
-                  <div key={i} className="text-xs text-slate-600">
-                    • {alt.primaryLabel} — {alt.description}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="bg-slate-50 rounded p-3 text-sm text-slate-600">
-            Rishta calculate nahi ho paya — family connections adhure hain.
-            <br />
-            <span className="text-xs text-slate-500">
-              Tip: "Add Spouse/Child/Parent" buttons use karo ya Edit me
-              relationship select karo.
-            </span>
-          </div>
-        )}
-
-        {!isSelf && (
+        {/* Timeline + Edit/Delete */}
+        <div className="space-y-gutter-sm border-t border-light-outline-variant px-gutter-md py-gutter-md">
           <Button
             variant="outline"
             size="sm"
-            onClick={() => onSetSelf(person.id)}
+            onClick={() => onShowTimeline(person.id)}
             className="w-full"
           >
-            "Ye main hoon" set karo
+            <Clock className="mr-2 h-4 w-4" /> Timeline
           </Button>
-        )}
-      </div>
-
-      <div className="p-4 border-t space-y-2">
-        <div className="text-xs font-semibold text-muted-foreground">
-          Add Family Member
+          <div className="flex gap-gutter-sm">
+            <Button variant="outline" size="sm" onClick={onEdit} className="flex-1">
+              <Edit className="mr-1 h-3 w-3" /> Edit
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={onDelete}
+              className="flex-1"
+            >
+              <Trash2 className="mr-1 h-3 w-3" /> Delete
+            </Button>
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onAddSpouse(person.id)}
-          >
-            <Heart className="w-3 h-3 mr-1" /> Spouse
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onAddChild(person.id)}
-          >
-            <Baby className="w-3 h-3 mr-1" /> Child
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onAddParent(person.id, "father")}
-          >
-            <UserPlus className="w-3 h-3 mr-1" /> Father
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onAddParent(person.id, "mother")}
-          >
-            <UserPlus className="w-3 h-3 mr-1" /> Mother
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onAddSibling(person.id)}
-            className="col-span-2"
-          >
-            <Users className="w-3 h-3 mr-1" /> Sibling
-          </Button>
-        </div>
-      </div>
-
-      <div className="p-4 border-t space-y-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => onShowTimeline(person.id)}
-          className="w-full"
-        >
-          <Clock className="w-4 h-4 mr-2" /> Timeline
-        </Button>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onEdit}
-            className="flex-1"
-          >
-            <Edit className="w-3 h-3 mr-1" /> Edit
-          </Button>
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={onDelete}
-            className="flex-1"
-          >
-            <Trash2 className="w-3 h-3 mr-1" /> Delete
-          </Button>
-        </div>
-      </div>
-    </div>
+      </aside>
+    </>
   );
 }
